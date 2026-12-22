@@ -1,0 +1,40 @@
+name: Refresh profile cards
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "wrapped/config.json"
+      - "wrapped/generate.mjs"
+      - ".github/workflows/wrapped.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-cards
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generate cards
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node wrapped/generate.mjs
+      - name: Commit updated cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wrapped/cards
+          git diff --staged --quiet && echo "No changes" && exit 0
+          git commit -m "chore: refresh profile cards"
+          git push
